@@ -1,0 +1,1477 @@
+``html
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChessDraft — Sıralı Dizilim Satrancı</title>
+  <!-- PWABuilder & Google Play için Manifest Bağlantısı -->
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0f172a" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background:
+        radial-gradient(circle at 50% -10%, rgba(245, 158, 11, 0.14) 0%, transparent 45%),
+        radial-gradient(circle at 50% 0%, #1e293b 0%, #0f172a 52%, #070b14 100%);
+      color: #f8fafc;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Koyu Arduvaz & Altın Vurgulu Satranç Tahtası Renkleri */
+    .sq-light {
+      background-color: #cbd5e1;
+      background-image: linear-gradient(145deg, rgba(255,255,255,0.22), rgba(148,163,184,0.18));
+    }
+    .sq-dark {
+      background-color: #334155;
+      background-image: linear-gradient(145deg, rgba(71,85,105,0.25), rgba(15,23,42,0.25));
+    }
+    .sq-last-move {
+      box-shadow: inset 0 0 0 9999px rgba(245, 158, 11, 0.30);
+    }
+    .sq-selected {
+      box-shadow: inset 0 0 0 3px rgba(251, 191, 36, 0.95), inset 0 0 0 9999px rgba(245, 158, 11, 0.24);
+    }
+    .sq-check {
+      background: radial-gradient(circle, rgba(239, 68, 68, 0.96) 0%, rgba(185, 28, 28, 0.88) 60%, rgba(127, 29, 29, 0.78) 100%) !important;
+      box-shadow: inset 0 0 18px rgba(254, 202, 202, 0.5);
+    }
+
+    /* ChessDraft Logosundaki Altın Köşe Çerçevesi (Dizilim Hedefi) */
+    .sq-placement-target {
+      cursor: pointer;
+      box-shadow: inset 0 0 0 9999px rgba(245, 158, 11, 0.10);
+    }
+    .sq-placement-target::before {
+      content: '';
+      position: absolute;
+      inset: 5px;
+      pointer-events: none;
+      background:
+        linear-gradient(to right, #fbbf24 3px, transparent 3px) 0 0,
+        linear-gradient(to bottom, #fbbf24 3px, transparent 3px) 0 0,
+        linear-gradient(to left, #fbbf24 3px, transparent 3px) 100% 0,
+        linear-gradient(to bottom, #fbbf24 3px, transparent 3px) 100% 0,
+        linear-gradient(to right, #fbbf24 3px, transparent 3px) 0 100%,
+        linear-gradient(to top, #fbbf24 3px, transparent 3px) 0 100%,
+        linear-gradient(to left, #fbbf24 3px, transparent 3px) 100% 100%,
+        linear-gradient(to top, #fbbf24 3px, transparent 3px) 100% 100%;
+      background-repeat: no-repeat;
+      background-size: 11px 11px;
+      filter: drop-shadow(0 0 4px rgba(245, 158, 11, 0.65));
+      transition: transform 0.15s ease, opacity 0.15s ease;
+      opacity: 0.9;
+    }
+    .sq-placement-target:hover {
+      box-shadow: inset 0 0 0 9999px rgba(245, 158, 11, 0.24);
+    }
+    .sq-placement-target:hover::before {
+      transform: scale(0.94);
+      opacity: 1;
+    }
+
+    /* 3D SVG / PNG Taş Kapsayıcısı */
+    .piece-sprite {
+      width: 84%;
+      height: 84%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      filter: drop-shadow(0 4px 5px rgba(2, 6, 23, 0.58));
+      transition: transform 0.14s ease;
+    }
+    .piece-sprite svg,
+    .piece-sprite img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    /* Alınan Taşlar Mini İkonları */
+    .captured-icon {
+      width: 1.2rem;
+      height: 1.2rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-right: -3px;
+      filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55));
+    }
+    .captured-icon svg,
+    .captured-icon img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    /* Geçerli Hamle Nokta / Halka */
+    .move-dot {
+      width: 28%;
+      height: 28%;
+      border-radius: 9999px;
+      background-color: rgba(245, 158, 11, 0.58);
+      box-shadow: 0 0 8px rgba(245, 158, 11, 0.55);
+      pointer-events: none;
+    }
+    .move-ring {
+      width: 82%;
+      height: 82%;
+      border-radius: 9999px;
+      border: 4px solid rgba(245, 158, 11, 0.78);
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.45);
+      pointer-events: none;
+    }
+
+    /* Özel Scrollbar */
+    .custom-scroll::-webkit-scrollbar { width: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.04); border-radius: 9999px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(245, 158, 11, 0.35); border-radius: 9999px; }
+
+    /* Dijital Saat Stilleri */
+    .clock-card {
+      font-variant-numeric: tabular-nums;
+      transition: all 0.2s ease;
+    }
+    .clock-active {
+      border-color: rgba(245, 158, 11, 0.85) !important;
+      box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.35), 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+    .clock-low {
+      border-color: rgba(245, 158, 11, 0.95) !important;
+      background: rgba(120, 53, 15, 0.42) !important;
+      color: #fde68a !important;
+    }
+    .clock-critical {
+      border-color: rgba(239, 68, 68, 0.95) !important;
+      background: rgba(127, 29, 29, 0.50) !important;
+      color: #fecaca !important;
+      animation: clockPulse 0.85s ease-in-out infinite;
+    }
+    @keyframes clockPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45); }
+      50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+    }
+
+    /* AI Düşünme Noktaları */
+    .ai-dots::after {
+      content: '';
+      animation: dots 1.2s steps(4, end) infinite;
+    }
+    @keyframes dots {
+      0%, 20% { content: ''; }
+      40% { content: '.'; }
+      60% { content: '..'; }
+      80%, 100% { content: '...'; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-start p-3 sm:p-5">
+
+  <!-- Paylaşılan 3D SVG Degradeleri -->
+  <svg width="0" height="0" class="absolute" aria-hidden="true">
+    <defs>
+      <!-- Beyaz Taş: Fildişi / Krem 3D Degrade -->
+      <linearGradient id="cd-white-body" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#fffef8" />
+        <stop offset="52%" stop-color="#e8dfc8" />
+        <stop offset="100%" stop-color="#c4b79b" />
+      </linearGradient>
+      <linearGradient id="cd-white-highlight" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.92" />
+        <stop offset="100%" stop-color="#fffef8" stop-opacity="0.05" />
+      </linearGradient>
+      <!-- Siyah Taş: Parlak Obsidyen / Antrasit 3D Degrade -->
+      <linearGradient id="cd-black-body" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#475569" />
+        <stop offset="48%" stop-color="#1e293b" />
+        <stop offset="100%" stop-color="#0b0f19" />
+      </linearGradient>
+      <linearGradient id="cd-black-highlight" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#94a3b8" stop-opacity="0.55" />
+        <stop offset="100%" stop-color="#1e293b" stop-opacity="0" />
+      </linearGradient>
+      <!-- Metalik Altın Şerit / Bilezik -->
+      <linearGradient id="cd-gold-trim" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#b45309" />
+        <stop offset="32%" stop-color="#fde68a" />
+        <stop offset="65%" stop-color="#f59e0b" />
+        <stop offset="100%" stop-color="#92400e" />
+      </linearGradient>
+    </defs>
+  </svg>
+
+  <div class="w-full max-w-6xl flex flex-col gap-3.5">
+    <!-- Üst Başlık: ChessDraft -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 border-b border-slate-800/90 pb-3">
+      <div class="flex items-center gap-3">
+        <!-- Mini Logo Amblemi -->
+        <div class="w-10 h-10 rounded-xl bg-slate-900 border border-amber-500/45 shadow-lg shadow-amber-500/10 flex items-center justify-center p-1.5 shrink-0" id="headerLogoEmblem"></div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-black tracking-tight leading-none">
+            <span class="text-slate-50">CHESS</span><span class="text-amber-400">DRAFT</span>
+          </h1>
+          <p class="text-xs text-slate-400 mt-1">
+            Sıralı Dizilim Satrancı • Perdesiz açık dizilim, rakibine göre strateji kur.
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+        <!-- Elo & İstatistik Rozeti -->
+        <div id="eloTopBadge" class="px-3 py-1.5 rounded-full text-xs font-bold tracking-wide bg-amber-500/15 text-amber-200 border border-amber-500/35 flex items-center gap-1.5 shadow-sm">
+          <span>🏆</span>
+          <span id="topEloText">1200 Elo</span>
+          <span id="topWdlText" class="text-[10px] font-semibold text-amber-300/80">(0G / 0B / 0M)</span>
+        </div>
+        <div id="modeBadge" class="px-3 py-1.5 rounded-full text-xs font-bold tracking-wide bg-sky-500/15 text-sky-300 border border-sky-500/30">
+          🤖 Yapay Zeka (Orta)
+        </div>
+        <div id="phaseBadge" class="px-3 py-1.5 rounded-full text-xs font-bold tracking-wide uppercase bg-amber-500/15 text-amber-300 border border-amber-500/35">
+          Aşama 1: Sıralı Dizilim
+        </div>
+      </div>
+    </header>
+
+    <!-- Kontrol Çubuğu -->
+    <div class="rounded-2xl bg-slate-900/85 border border-slate-700/70 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-xl">
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <span class="font-bold text-amber-300 uppercase tracking-wider">Tempo:</span>
+        <span id="activeTempoLabel" class="px-2.5 py-0.5 rounded-md bg-amber-500/20 border border-amber-500/45 text-amber-200 font-semibold">5+3 Blitz</span>
+        <span id="setupTempoInfo" class="text-slate-400 hidden sm:inline">• Dizilim: 15 sn/hamle</span>
+        <span id="colorAssignInfo" class="text-sky-300/90 font-medium hidden md:inline">• Renk: Rastgele</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="openSettingsBtn" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600/70 text-slate-200 text-xs font-semibold transition">
+          ⚙️ Süre / Mod Ayarla
+        </button>
+        <button id="undoBtn" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600/70 text-slate-200 text-xs font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed">
+          ↩️ Geri Al
+        </button>
+        <button id="randomBtn" class="px-3 py-2 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/45 text-amber-200 text-xs font-semibold transition">
+          🎲 Rastgele Diz
+        </button>
+        <button id="resetBtn" class="px-3 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold transition shadow-lg shadow-amber-500/15">
+          ↻ Yeni Oyun
+        </button>
+      </div>
+    </div>
+
+    <!-- Ana İçerik Alanı -->
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <!-- Sol: Satranç Tahtası -->
+      <section class="lg:col-span-7 xl:col-span-8 w-full flex flex-col items-center">
+        <!-- Üst Bilgi Şeridi (Siyah) -->
+        <div class="w-full max-w-[560px] flex items-center justify-between px-1 mb-1.5 text-xs text-slate-300">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="w-2.5 h-2.5 rounded-full bg-slate-900 border border-amber-400/70"></span>
+            <span id="blackPlayerName" class="font-semibold text-slate-100">Siyah</span>
+            <span id="blackEloBadge" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-amber-300 font-bold">1200</span>
+            <span id="blackCaptured" class="flex items-center min-h-[1.25rem]"></span>
+            <span id="blackAdv" class="text-[11px] font-bold text-amber-400"></span>
+          </div>
+          <span id="topCheckTag" class="hidden px-2 py-0.5 rounded bg-red-500/25 border border-red-500/60 text-red-200 font-bold text-[10px] uppercase">ŞAH!</span>
+        </div>
+
+        <!-- 8x8 Tahta Konteyneri (Altın İnce Çerçeveli) -->
+        <div class="w-full max-w-[560px] aspect-square rounded-2xl p-2 sm:p-2.5 bg-slate-900 border border-amber-500/35 shadow-2xl shadow-black/60">
+          <div id="boardGrid" class="w-full h-full grid grid-cols-8 grid-rows-8 rounded-lg overflow-hidden border border-slate-800 relative">
+            <!-- Kareler JavaScript ile oluşturulur -->
+          </div>
+        </div>
+
+        <!-- Alt Bilgi Şeridi (Beyaz) -->
+        <div class="w-full max-w-[560px] flex items-center justify-between px-1 mt-1.5 text-xs text-slate-300">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-50 border border-amber-500/80"></span>
+            <span id="whitePlayerName" class="font-semibold text-slate-100">Beyaz</span>
+            <span id="whiteEloBadge" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-amber-300 font-bold">1200</span>
+            <span id="whiteCaptured" class="flex items-center min-h-[1.25rem]"></span>
+            <span id="whiteAdv" class="text-[11px] font-bold text-amber-400"></span>
+          </div>
+          <span id="bottomCheckTag" class="hidden px-2 py-0.5 rounded bg-red-500/25 border border-red-500/60 text-red-200 font-bold text-[10px] uppercase">ŞAH!</span>
+        </div>
+      </section>
+
+      <!-- Sağ: Kontrol Paneli -->
+      <aside class="lg:col-span-5 xl:col-span-4 w-full flex flex-col gap-3.5">
+        <!-- Dijital Saatler -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <!-- Beyaz Saat -->
+          <div id="whiteClockCard" class="clock-card rounded-2xl bg-slate-900/90 border border-slate-700/70 p-3 flex flex-col justify-between shadow-lg">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5 truncate">
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-50 border border-amber-500/70 shrink-0"></span>
+                <span id="whiteClockLabel" class="truncate">Beyaz</span>
+              </span>
+              <span id="whiteSetupTimerBadge" class="hidden text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 shrink-0">
+                15s
+              </span>
+            </div>
+            <div id="whiteClockText" class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-50 leading-none">
+              05:00
+            </div>
+            <div id="whiteClockSub" class="text-[10px] text-slate-400 mt-1 font-medium">
+              Ana Süre (+3 sn)
+            </div>
+          </div>
+
+          <!-- Siyah Saat -->
+          <div id="blackClockCard" class="clock-card rounded-2xl bg-slate-900/90 border border-slate-700/70 p-3 flex flex-col justify-between shadow-lg">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5 truncate">
+                <span class="w-2.5 h-2.5 rounded-full bg-slate-950 border border-amber-400/70 shrink-0"></span>
+                <span id="blackClockLabel" class="truncate">Siyah</span>
+              </span>
+              <span id="blackSetupTimerBadge" class="hidden text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 shrink-0">
+                15s
+              </span>
+            </div>
+            <div id="blackClockText" class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-50 leading-none">
+              05:00
+            </div>
+            <div id="blackClockSub" class="text-[10px] text-slate-400 mt-1 font-medium">
+              Ana Süre (+3 sn)
+            </div>
+          </div>
+        </div>
+
+        <!-- Sıra & Durum Kartı -->
+        <div class="rounded-2xl bg-slate-900/85 border border-slate-700/70 p-4 shadow-xl">
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Durum</span>
+            <span id="placementCounter" class="text-xs font-bold text-amber-400">0 / 16 taş yerleşti</span>
+          </div>
+          <div id="turnStatusText" class="text-lg font-extrabold text-amber-100">
+            Beyaz bir taş yerleştirsin
+          </div>
+          <p id="turnHintText" class="text-xs text-slate-400 mt-1 leading-relaxed">
+            Aşağıdaki havuzdan bir taş seçip 1. sıradaki altın köşe çerçeveli boş karelerden birine tıkla.
+          </p>
+        </div>
+
+        <!-- Dizilim Havuzu Kartı (Aşama 1'de Görünür) -->
+        <div id="poolPanel" class="rounded-2xl bg-slate-900/85 border border-amber-500/25 p-4 shadow-xl">
+          <div class="flex items-center justify-between mb-2.5">
+            <span class="text-xs font-bold uppercase tracking-wider text-amber-300">Yerleştirilecek Taşlar</span>
+            <span id="activePoolLabel" class="text-[11px] text-slate-400 font-medium">Beyaz Havuzu</span>
+          </div>
+          <div id="poolGrid" class="grid grid-cols-4 gap-2">
+            <!-- 3D SVG taş butonları JavaScript ile eklenir -->
+          </div>
+        </div>
+
+        <!-- Hamle Geçmişi Kartı -->
+        <div class="rounded-2xl bg-slate-900/85 border border-slate-700/70 p-4 shadow-xl flex flex-col max-h-64">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-300">Hamle Geçmişi</span>
+            <span class="text-[10px] text-slate-500 font-medium">Türkçe Notasyon (Ş, V, K, F, A)</span>
+          </div>
+          <div id="moveHistory" class="overflow-y-auto custom-scroll pr-1 text-xs space-y-1 min-h-[3.5rem]">
+            <div class="text-slate-500 italic py-2 text-center">Henüz hamle yapılmadı.</div>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Piyon Terfi Modalı -->
+  <div id="promotionModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-amber-500/45 rounded-2xl p-5 max-w-xs w-full shadow-2xl text-center">
+      <h2 class="text-base font-extrabold text-amber-200 mb-1">Piyon Terfisi</h2>
+      <p class="text-xs text-slate-400 mb-4">Piyonunu hangi taşa terfi ettirmek istiyorsun?</p>
+      <div id="promotionChoices" class="grid grid-cols-4 gap-2"></div>
+    </div>
+  </div>
+
+  <!-- Oyun Sonu Modalı -->
+  <div id="gameOverModal" class="hidden fixed inset-0 z-40 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-amber-400/55 rounded-2xl p-6 max-w-sm w-full shadow-2xl text-center">
+      <div id="gameOverIcon" class="text-4xl mb-2">👑</div>
+      <h2 id="gameOverTitle" class="text-2xl font-extrabold text-amber-300 mb-1">Şah-Mat!</h2>
+      <p id="gameOverSubtitle" class="text-sm text-slate-300 mb-4">Beyaz kazandı.</p>
+      <!-- Elo Değişim Kutusu -->
+      <div id="gameOverEloBox" class="rounded-xl bg-slate-800/80 border border-slate-700 p-3 mb-5 text-xs space-y-1"></div>
+      <div class="flex gap-2.5 justify-center">
+        <button id="closeGameOverBtn" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-semibold transition">
+          Tahtayı İncele
+        </button>
+        <button id="newGameModalBtn" class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold transition shadow-lg">
+          Yeni Oyun
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Süre & Mod Ayar Modalı -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-600/80 rounded-2xl p-5 max-w-lg w-full shadow-2xl flex flex-col max-h-[90vh]">
+      <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-800">
+        <div>
+          <h2 class="text-lg font-extrabold text-amber-200">Oyun Modu &amp; Süre Ayarları</h2>
+          <p class="text-xs text-slate-400">Çevrimdışı Yapay Zeka, 2 Kişilik, Renk ve Elo Ayarları</p>
+        </div>
+        <button id="closeSettingsModalBtn" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-bold flex items-center justify-center">✕</button>
+      </div>
+
+      <div class="overflow-y-auto pr-1 custom-scroll space-y-4">
+        <!-- Oyun Modu Seçimi -->
+        <div class="rounded-xl bg-slate-800/60 border border-slate-700/60 p-3 space-y-2.5">
+          <div class="text-xs font-bold text-amber-300 uppercase tracking-wider">Oyun Modu</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button id="modePvpBtn" class="py-2.5 px-3 rounded-xl border text-xs font-bold transition text-left flex items-center gap-2">
+              <span class="text-base">👥</span>
+              <div>
+                <div>Aynı Ekranda 2 Kişi</div>
+                <div class="text-[10px] font-normal opacity-80">Karşılıklı ayrı Elo</div>
+              </div>
+            </button>
+            <button id="modeAiBtn" class="py-2.5 px-3 rounded-xl border text-xs font-bold transition text-left flex items-center gap-2">
+              <span class="text-base">🤖</span>
+              <div>
+                <div>Yapay Zekaya Karşı</div>
+                <div class="text-[10px] font-normal opacity-80">Çevrimdışı (Akıllı Bot)</div>
+              </div>
+            </button>
+          </div>
+
+          <!-- AI Detay Ayarları -->
+          <div id="aiOptionsBox" class="pt-2 border-t border-slate-700/60 space-y-2.5">
+            <div>
+              <div class="text-[11px] font-semibold text-slate-300 mb-1.5">Renk Seçimi (Varsayılan: Rastgele)</div>
+              <div class="grid grid-cols-3 gap-2">
+                <button id="colorRandomBtn" class="py-2 px-2 rounded-lg border text-xs font-semibold transition">
+                  🎲 Rastgele
+                </button>
+                <button id="colorWhiteBtn" class="py-2 px-2 rounded-lg border text-xs font-semibold transition">
+                  ♔ Beyaz
+                </button>
+                <button id="colorBlackBtn" class="py-2 px-2 rounded-lg border text-xs font-semibold transition">
+                  ♚ Siyah
+                </button>
+              </div>
+            </div>
+            <div>
+              <div class="text-[11px] font-semibold text-slate-300 mb-1.5">Yapay Zeka Zorluğu</div>
+              <div class="grid grid-cols-3 gap-2">
+                <button data-diff="easy" class="diff-btn py-2 px-2 rounded-lg border text-xs font-semibold transition">
+                  Kolay (800)
+                </button>
+                <button data-diff="medium" class="diff-btn py-2 px-2 rounded-lg border text-xs font-semibold transition">
+                  Orta (1200)
+                </button>
+                <button data-diff="hard" class="diff-btn py-2 px-2 rounded-lg border text-xs font-semibold transition">
+                  Zor (1600)
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Süre / Tempo Seçimi -->
+        <div class="space-y-2.5">
+          <div class="text-xs font-bold text-amber-300 uppercase tracking-wider px-0.5">Zaman Kontrolü</div>
+          <div id="tempoCategories" class="space-y-2.5"></div>
+        </div>
+
+        <!-- Elo Sıfırlama -->
+        <div class="rounded-xl bg-slate-800/40 border border-slate-700/50 p-3 flex items-center justify-between gap-2">
+          <div>
+            <div class="text-xs font-bold text-slate-200">Elo Puanını Sıfırla</div>
+            <div class="text-[10px] text-slate-400">Tüm istatistikleri 1200 Elo (0G / 0B / 0M) yapar.</div>
+          </div>
+          <button id="resetEloBtn" class="px-3 py-1.5 rounded-lg bg-red-600/20 hover:bg-red-600/35 border border-red-500/40 text-red-300 text-xs font-semibold transition shrink-0">
+            Sıfırla
+          </button>
+        </div>
+      </div>
+
+      <div class="mt-4 pt-3 border-t border-slate-800 flex items-center justify-between gap-3">
+        <span class="text-[10px] text-slate-400 leading-tight">
+          Değişiklikleri uygulamak yeni bir oyun başlatır.
+        </span>
+        <button id="applySettingsBtn" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold transition shadow-lg shrink-0">
+          Uygula &amp; Başla
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =====================================================================
+     *  HARİCİ PNG GÖRSEL AYARI (PWABuilder / Google Play Paketleme İçin)
+     *  Kendi PNG taş görsellerini "assets/" klasörüne ekleyince
+     *  USE_EXTERNAL_PNG değerini true yapman yeterli!
+     * ===================================================================== */
+    const USE_EXTERNAL_PNG = false;
+    const PIECE_PNG_PATHS = {
+      w: {
+        K: 'assets/w_king.png',
+        Q: 'assets/w_queen.png',
+        R: 'assets/w_rook.png',
+        B: 'assets/w_bishop.png',
+        N: 'assets/w_knight.png',
+        P: 'assets/w_pawn.png'
+      },
+      b: {
+        K: 'assets/b_king.png',
+        Q: 'assets/b_queen.png',
+        R: 'assets/b_rook.png',
+        B: 'assets/b_bishop.png',
+        N: 'assets/b_knight.png',
+        P: 'assets/b_pawn.png'
+      }
+    };
+
+    /* =====================================================================
+     *  3D Stilize Inline SVG Taş Çizici (Fildişi/Obsidyen + Altın Bilezik)
+     * ===================================================================== */
+    function renderPieceMarkup(color, type) {
+      if (USE_EXTERNAL_PNG) {
+        const src = PIECE_PNG_PATHS[color][type];
+        const alt = ${color === 'w' ? 'Beyaz' : 'Siyah'} ${PIECE_NAMES_TR[type]};
+        return <img src="${src}" alt="${alt}" draggable="false" />;
+      }
+
+      const bodyFill = color === 'w' ? 'url(#cd-white-body)' : 'url(#cd-black-body)';
+      const hiFill = color === 'w' ? 'url(#cd-white-highlight)' : 'url(#cd-black-highlight)';
+      const stroke = color === 'w' ? '#574632' : '#020617';
+      const innerLine = color === 'w' ? '#9c8c72' : '#475569';
+
+      let shape = '';
+      if (type === 'K') {
+        shape = `
+          <!-- Altın Taç Haçı -->
+          <path d="M47 10h6v6h6v6h-6v7h-6v-7h-6v-6h6z" fill="url(#cd-gold-trim)" stroke="${stroke}" stroke-width="2.2" stroke-linejoin="round"/>
+          <!-- Taç & Gövde -->
+          <path d="M35 34c0-7 6-11 15-11s15 4 15 11l-4 14H39l-4-14z" fill="${bodyFill}" stroke="${stroke}" stroke-width="2.4" stroke-linejoin="round"/>
+          <path d="M39 48h22l5 22c2 5 6 7 6 12v4H28v-4c0-5 4-7 6-12l5-22z" fill="${bodyFill}" stroke="${stroke}" stroke-width="2.4" stroke-linejoin="round"/>
+          <!-- Parlama -->
+          <path d="M42 29c-3 2-4 6-2 15" stroke="${hiFill}" stroke-width="4" stroke-linecap="round" fill="none"/>
+          <path d="M42 52l-3 18" stroke="${hiFill}" stroke-width="4" stroke-linecap="round" fill="none"/>
+          <!-- Altın Yaka & Taban Bileziği -->
+          <rect x="35" y="45" width="30" height="5.5" rx="2.7" fill="url(#cd-gold-trim)" stroke="${stroke}" stroke-width="1.8"/>
+          <rect x="26" y="79" width="48" height="6" rx="3" fill="url(#cd-gold-trim)" stroke="${stroke}" stroke-width="2"/>
+          <path d="M24 85h52a2 2 0 0 1 0 5H24a2 2 0 0 1 0-5z" fill="${bodyFill}" stroke="${stroke}" stroke-width="2.4"/>
+        `;
+      } else if (type === 'Q') {
+        shape = `
+          <!-- Taç Uçları -->
+          <path d="M24 30l8 22h36l8-22-14 11-12-19-12 19-14-11z" fill="${bodyFill}" stroke="${stroke}" stroke-width="2.4" stroke-linejoin="round"/>
+          <circle cx="23" cy="27" r="4.2" fill="url(#cd-gold-trim)" stroke="${stroke}" stroke-width="1.8"/>
+          <circle cx="50" cy="18" r="4.8" fill="url(#cd-gold-trim)" stroke="${stroke}" stroke-width="1.8"/>
+          <circle cx="77" cy="27" r="4.2" fill="url(#cd-gold-trim)" stroke="${stroke}" stroke-width="1.8"/>
+          <!-- Gövde -->
+          <path d="M35 52h30l6 18c2 5 5 6 5 11v3H24v-3c0-5 3-6 5-11l6-18z" fill="${bodyFill}" stroke="${stroke}" stroke-width="2.4" stroke-linejoin="round"/>
+          <path d="M39 56l-3 15" stroke="${hiFill}" stroke-width="4" stroke-linecap="round" fill="none"/>
+          <!-- Altın Bilezikler -->
+          <rect x="31" y="48" width="38" height="5.5" rx="2.7" fill="url(#cd-gold-trim)" stroke="${stroke}" stroke-width="1.8"/>
+          <rect x="26" y="79" width="48" height="6" rx="3" fill="url(#cd-gold-trim)" stroke="${stroke}" stroke-width="2"/>
+          <path d="M24 85h52a2 2 0 0 1 0 5H24a2 2 0 0 1 0-5z" fill="${bodyFill}" stroke="${stroke}" stroke-width="2.4"/>
+        `;
+      } else if (type === 'R') {
+        shape = `
+          <!-- Kale Burcu (Logodaki Beyaz Kale stili) -->
+          <path d="M28 20h10v9h7v-9h10v9h7v-9h10v16l-6 7H34l-6-7V20z" fill="${bodyFill}" stroke="${stroke}" stroke-width="2.4" stroke-linejoin="round"/>
+          <!-- Kule Gövdesi -->
+          <path d="M35 43h30l4 28c2 4 5 6 5 10v3H26v-3c0-4 3-6 5-10l4-28z" fill="${bodyFill}" stroke="${stroke}" stroke-width="2.4" stroke-linejoin="round"/>
+          <path d="M40 47l-2 22" stroke="${hiFill}" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+          <!-- Altın İnce Bilezik -->
+          <rect x="28" y="73" width="44" height="5.5" rx="2.7" fill="url(#cd-gold-trim)" stroke="${stroke}" stroke-width="1.8"/>
+          <path d="M24 79h52v6a3 3 0 0 1-3 3H27a3 3 0 0 1-3-3v-6z" fill="${bodyFill}" stroke="${stroke}" stroke-width="2.4" stroke-linejoin="round"/>
+          <line x1="33" y1="36" x2="67" y2="36" stroke="${innerLine}" stroke-width="2" stroke-linecap="round"/>
+        `;
+      } else if (type === 'B') {
+        shape = `
+          <!-- Fil Tepesi -->
+          <circle cx="50" cy="18" r="5" fill="url(#cd-gold-trim)" stroke="${stroke}" stroke-width="2"/>
+          <!-- Baş -->
+          <path d="M50 23c12 4 17 15 14 26l-4 7H40l-4-7c-3-11 2-22 14-26z" fill="${bodyFill}" stroke="${stroke}" stroke-width="2.4" stroke-linejoin="round"/>
+          <!-- Çapraz Yarık -->
+          <path d="M55 31l-9 11" stroke="${stroke}" stroke-width="2.8" stroke-linecap="round"/>
+          <path d="M43 32c-2 4-3 10-1 15" stroke="${hiFill}" stroke-width="3.6" stroke-linecap="round" fill="none"/>
+          <!-- Gövde -->
+          <path d="M40 56h20l5 16c2 4 5 5 5 9v3H30v-3c0-4 3-5 5-9l5-16z" fill="${bodyFill}" stroke="${stroke}" stroke-width="2.4" stroke-linejoin="round"/>
+          <!-- Altın Yaka & Taban -->
+          <rect x="36" y="53" width="28" height="5" rx="2.5" fill="url(#cd-gold-trim)" stroke="${stroke}" stroke-width="1.8"/>
+          <rect x="27" y="78" width="46" height="5.5" rx="2.7" fill="url(#cd-gold-trim)" stroke="${stroke}" stroke-width="1.8"/>
+          <path d="M24 84h52a2 2 0 0 1 0 5H24a2 2 0 0 1 0-5z" fill="${bodyFill}" stroke="${stroke}" stroke-width="2.4"/>
+        `;
+      } else if (type === 'N') {
+        shape = `
+          <!-- At Başı & Yele (Logodaki Beyaz At stili) -->
+          <path d="M35 73c1-14 6-24 12-30l-12 7c-5 2-9-1-9-6 0-5 4-9 8-12l10-8-2-9 9 6c2-3 5-5 8-6l-1 8c9 5 15 17 15 31v19H35z" fill="${bodyFill}" stroke="${stroke}" stroke-width="2.4" stroke-linejoin="round"/>
+          <!-- Yele Detayı -->
+          <path d="M62 24c6 6 9 14 9 27" stroke="${innerLine}" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+          <!-- Parlama -->
+          <path d="M44 29l-9 8c-2 2-3 4-3 6" stroke="${hiFill}" stroke-width="3.2" stroke-linecap="round" fill="none"/>
+          <!-- Göz & Burun -->
+          <circle cx="44" cy="30" r="2.2" fill="${stroke}"/>
+          <circle cx="31" cy="43" r="1.7" fill="${stroke}"/>
+          <!-- Altın Bilezik & Taban -->
+          <rect x="29" y="73" width="42" height="5.5" rx="2.7" fill="url(#cd-gold-trim)" stroke="${stroke}" stroke-width="1.8"/>
+          <path d="M24 79h52v6a3 3 0 0 1-3 3H27a3 3 0 0 1-3-3v-6z" fill="${bodyFill}" stroke="${stroke}" stroke-width="2.4" stroke-linejoin="round"/>
+        `;
+      } else if (type === 'P') {
+        shape = `
+          <!-- Parlak Piyon Başı (Logodaki Siyah Piyon stili) -->
+          <circle cx="50" cy="30" r="14" fill="${bodyFill}" stroke="${stroke}" stroke-width="2.4"/>
+          <ellipse cx="44" cy="24" rx="5" ry="3.2" transform="rotate(-28 44 24)" fill="${hiFill}"/>
+          <!-- Yaka -->
+          <rect x="34" y="42" width="32" height="6" rx="3" fill="${bodyFill}" stroke="${stroke}" stroke-width="2.2"/>
+          <!-- Gövde -->
+          <path d="M41 48h18l6 21c2 4 5 5 5 9v1H30v-1c0-4 3-5 5-9l6-21z" fill="${bodyFill}" stroke="${stroke}" stroke-width="2.4" stroke-linejoin="round"/>
+          <path d="M43 52l-3 17" stroke="${hiFill}" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+          <!-- Altın Bilezik & Taban -->
+          <rect x="28" y="76" width="44" height="5.5" rx="2.7" fill="url(#cd-gold-trim)" stroke="${stroke}" stroke-width="1.8"/>
+          <path d="M24 82h52a2.5 2.5 0 0 1 0 6H24a2.5 2.5 0 0 1 0-6z" fill="${bodyFill}" stroke="${stroke}" stroke-width="2.4"/>
+        `;
+      }
+
+      return <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${shape}</svg>;
+    }
+
+    /* =====================================================================
+     *  Sabitler & Taş Tanımları
+     * ===================================================================== */
+    const PIECE_NAMES_TR = { K: 'Şah', Q: 'Vezir', R: 'Kale', B: 'Fil', N: 'At', P: 'Piyon' };
+    const PIECE_NOTATION_TR = { K: 'Ş', Q: 'V', R: 'K', B: 'F', N: 'A', P: '' };
+    const PIECE_VALUES = { P: 1, N: 3, B: 3, R: 5, Q: 9, K: 0 };
+    const AI_PIECE_VALUES = { P: 100, N: 320, B: 330, R: 500, Q: 900, K: 20000 };
+    const AI_ELO_MAP = { easy: 800, medium: 1200, hard: 1600 };
+
+    // Pozisyon Bonus Tabloları
+    const PST_PAWN = [
+      [0,0,0,0,0,0,0,0],[50,50,50,50,50,50,50,50],[10,10,20,30,30,20,10,10],[5,5,10,28,28,10,5,5],
+      [0,0,0,24,24,0,0,0],[5,-5,-10,0,0,-10,-5,5],[5,10,10,-20,-20,10,10,5],[0,0,0,0,0,0,0,0]
+    ];
+    const PST_KNIGHT = [
+      [-50,-40,-30,-30,-30,-30,-40,-50],[-40,-20,0,0,0,0,-20,-40],[-30,0,10,15,15,10,0,-30],[-30,5,15,22,22,15,5,-30],
+      [-30,0,15,22,22,15,0,-30],[-30,5,10,15,15,10,5,-30],[-40,-20,0,5,5,0,-20,-40],[-50,-40,-30,-30,-30,-30,-40,-50]
+    ];
+    const PST_BISHOP = [
+      [-20,-10,-10,-10,-10,-10,-10,-20],[-10,0,0,0,0,0,0,-10],[-10,0,5,10,10,5,0,-10],[-10,5,5,10,10,5,5,-10],
+      [-10,0,10,10,10,10,0,-10],[-10,10,10,10,10,10,10,-10],[-10,5,0,0,0,0,5,-10],[-20,-10,-10,-10,-10,-10,-10,-20]
+    ];
+    const PST_ROOK = [
+      [0,0,0,0,0,0,0,0],[5,10,10,10,10,10,10,5],[-5,0,0,0,0,0,0,-5],[-5,0,0,0,0,0,0,-5],
+      [-5,0,0,0,0,0,0,-5],[-5,0,0,0,0,0,0,-5],[-5,0,0,0,0,0,0,-5],[0,0,0,5,5,0,0,0]
+    ];
+    const PST_QUEEN = [
+      [-20,-10,-10,-5,-5,-10,-10,-20],[-10,0,0,0,0,0,0,-10],[-10,0,5,5,5,5,0,-10],[-5,0,5,5,5,5,0,-5],
+      [0,0,5,5,5,5,0,-5],[-10,5,5,5,5,5,0,-10],[-10,0,5,0,0,0,0,-10],[-20,-10,-10,-5,-5,-10,-10,-20]
+    ];
+    const PST_KING = [
+      [-30,-40,-40,-50,-50,-40,-40,-30],[-30,-40,-40,-50,-50,-40,-40,-30],[-30,-40,-40,-50,-50,-40,-40,-30],[-30,-40,-40,-50,-50,-40,-40,-30],
+      [-20,-30,-30,-40,-40,-30,-30,-20],[-10,-20,-20,-20,-20,-20,-20,-10],[20,20,0,0,0,0,20,20],[20,30,10,0,0,10,30,20]
+    ];
+
+    const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+    const INITIAL_POOL = ['K', 'Q', 'R', 'R', 'B', 'B', 'N', 'N'];
+    const ELO_STORAGE_KEY = 'chessdraft_elo_v1';
+
+    /* =====================================================================
+     *  Zaman Kontrolleri
+     * ===================================================================== */
+    const TIME_CATEGORIES = [
+      {
+        name: 'Bullet (Kurşun)',
+        badge: 'Çok Hızlı • Dizilim 10 sn',
+        setupLimit: 10,
+        options: [
+          { id: '1+0', label: '1+0', base: 60, inc: 0, cat: 'Bullet' },
+          { id: '2+1', label: '2+1', base: 120, inc: 1, cat: 'Bullet' }
+        ]
+      },
+      {
+        name: 'Blitz (Yıldırım)',
+        badge: 'En Popüler • Dizilim 15 sn',
+        setupLimit: 15,
+        options: [
+          { id: '3+0', label: '3+0', base: 180, inc: 0, cat: 'Blitz' },
+          { id: '3+2', label: '3+2', base: 180, inc: 2, cat: 'Blitz' },
+          { id: '5+0', label: '5+0', base: 300, inc: 0, cat: 'Blitz' },
+          { id: '5+3', label: '5+3', base: 300, inc: 3, cat: 'Blitz' }
+        ]
+      },
+      {
+        name: 'Rapid (Hızlı)',
+        badge: 'Turnuva Standardı • Dizilim 20 sn',
+        setupLimit: 20,
+        options: [
+          { id: '10+0', label: '10+0', base: 600, inc: 0, cat: 'Rapid' },
+          { id: '10+5', label: '10+5', base: 600, inc: 5, cat: 'Rapid' },
+          { id: '15+10', label: '15+10', base: 900, inc: 10, cat: 'Rapid' }
+        ]
+      },
+      {
+        name: 'Klasik / Süresiz',
+        badge: 'Rahat & Stratejik',
+        setupLimit: 30,
+        options: [
+          { id: '30+0', label: '30+0', base: 1800, inc: 0, cat: 'Klasik', setupLimit: 30 },
+          { id: 'unlimited', label: 'Süresiz', base: null, inc: 0, cat: 'Süresiz', setupLimit: null }
+        ]
+      }
+    ];
+
+    /* =====================================================================
+     *  Elo Puanlama Sistemi (localStorage)
+     * ===================================================================== */
+    function defaultEloData() {
+      return { player: 1200, wins: 0, draws: 0, losses: 0, pvpWhite: 1200, pvpBlack: 1200 };
+    }
+
+    function loadEloData() {
+      try {
+        const raw = localStorage.getItem(ELO_STORAGE_KEY);
+        if (!raw) return defaultEloData();
+        return { ...defaultEloData(), ...JSON.parse(raw) };
+      } catch (e) {
+        return defaultEloData();
+      }
+    }
+
+    function saveEloData() {
+      try {
+        localStorage.setItem(ELO_STORAGE_KEY, JSON.stringify(eloData));
+      } catch (e) {}
+    }
+
+    function calculateEloDelta(ratingA, ratingB, scoreA, kFactor = 32) {
+      const expectedA = 1 / (1 + Math.pow(10, (ratingB - ratingA) / 400));
+      return Math.round(kFactor * (scoreA - expectedA));
+    }
+
+    let eloData = loadEloData();
+
+    /* Aktif Ayarlar — Varsayılan renk: 'random' (Rastgele Siyah/Beyaz) */
+    let gameSettings = {
+      mode: 'ai',
+      colorPreference: 'random',
+      aiDifficulty: 'medium',
+      tempo: { id: '5+3', label: '5+3', base: 300, inc: 3, cat: 'Blitz', setupLimit: 15 }
+    };
+
+    let activePlayerColor = 'w';
+    let draftSettings = JSON.parse(JSON.stringify(gameSettings));
+    let clockInterval = null;
+    let aiTimeout = null;
+    let aiThinking = false;
+    let state = {};
+
+    /* =====================================================================
+     *  Yardımcı Fonksiyonlar
+     * ===================================================================== */
+    function isAiTurn() {
+      if (gameSettings.mode !== 'ai' || state.phase === 'gameover') return false;
+      return state.turn !== activePlayerColor;
+    }
+
+    function getAiColor() {
+      return activePlayerColor === 'w' ? 'b' : 'w';
+    }
+
+    function formatTime(seconds) {
+      if (seconds === null || seconds === undefined) return '∞';
+      const clamped = Math.max(0, Math.ceil(seconds));
+      const m = Math.floor(clamped / 60);
+      const s = clamped % 60;
+      return ${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')};
+    }
+
+    function cloneBoard(board) {
+      return board.map(row => row.map(cell => (cell ? { ...cell } : null)));
+    }
+
+    function coordToAlg(r, c) {
+      return ${FILES[c]}${8 - r};
+    }
+
+    function findKing(board, color) {
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const p = board[r][c];
+          if (p && p.color === color && p.type === 'K') return { r, c };
+        }
+      }
+      return null;
+    }
+
+    function clearAiTimeout() {
+      if (aiTimeout) {
+        clearTimeout(aiTimeout);
+        aiTimeout = null;
+      }
+      aiThinking = false;
+    }
+
+    function updateEloUI() {
+      document.getElementById('topEloText').textContent = ${eloData.player} Elo;
+      document.getElementById('topWdlText').textContent = (${eloData.wins}G / ${eloData.draws}B / ${eloData.losses}M);
+
+      const wBadge = document.getElementById('whiteEloBadge');
+      const bBadge = document.getElementById('blackEloBadge');
+      if (gameSettings.mode === 'ai') {
+        const aiElo = AI_ELO_MAP[gameSettings.aiDifficulty];
+        wBadge.textContent = activePlayerColor === 'w' ? ${eloData.player} Elo : ${aiElo} Elo;
+        bBadge.textContent = activePlayerColor === 'b' ? ${eloData.player} Elo : ${aiElo} Elo;
+      } else {
+        wBadge.textContent = ${eloData.pvpWhite} Elo;
+        bBadge.textContent = ${eloData.pvpBlack} Elo;
+      }
+    }
+
+    function applyMatchElo(winnerColor) {
+      if (state.eloApplied) return '';
+      state.eloApplied = true;
+
+      if (gameSettings.mode === 'ai') {
+        const aiElo = AI_ELO_MAP[gameSettings.aiDifficulty];
+        let score = 0.5;
+        if (winnerColor === activePlayerColor) { score = 1; eloData.wins += 1; }
+        else if (winnerColor === null) { score = 0.5; eloData.draws += 1; }
+        else { score = 0; eloData.losses += 1; }
+
+        const delta = calculateEloDelta(eloData.player, aiElo, score);
+        const oldElo = eloData.player;
+        eloData.player = Math.max(100, eloData.player + delta);
+        saveEloData();
+        updateEloUI();
+
+        const sign = delta >= 0 ? '+' : '';
+        const colorCls = delta > 0 ? 'text-emerald-400' : (delta < 0 ? 'text-red-400' : 'text-amber-300');
+        return `
+          <div class="font-bold text-slate-200">Elo Değişimi (Rakip: ${aiElo} Elo)</div>
+          <div class="text-base font-extrabold ${colorCls}">${oldElo} → ${eloData.player} <span class="text-xs">(${sign}${delta})</span></div>
+          <div class="text-[11px] text-slate-400">Toplam: ${eloData.wins} Galibiyet • ${eloData.draws} Beraberlik • ${eloData.losses} Mağlubiyet</div>
+        `;
+      } else {
+        const scoreW = winnerColor === 'w' ? 1 : (winnerColor === 'b' ? 0 : 0.5);
+        const deltaW = calculateEloDelta(eloData.pvpWhite, eloData.pvpBlack, scoreW);
+        const deltaB = -deltaW;
+        const oldW = eloData.pvpWhite;
+        const oldB = eloData.pvpBlack;
+        eloData.pvpWhite = Math.max(100, eloData.pvpWhite + deltaW);
+        eloData.pvpBlack = Math.max(100, eloData.pvpBlack + deltaB);
+        saveEloData();
+        updateEloUI();
+
+        const sW = deltaW >= 0 ? '+' : '';
+        const sB = deltaB >= 0 ? '+' : '';
+        return `
+          <div class="font-bold text-slate-200 mb-1">2 Kişilik Elo Güncellemesi</div>
+          <div class="flex justify-between px-2">
+            <span>♔ Beyaz: <b>${oldW} → ${eloData.pvpWhite}</b></span>
+            <span class="${deltaW >= 0 ? 'text-emerald-400' : 'text-red-400'} font-bold">${sW}${deltaW}</span>
+          </div>
+          <div class="flex justify-between px-2">
+            <span>♚ Siyah: <b>${oldB} → ${eloData.pvpBlack}</b></span>
+            <span class="${deltaB >= 0 ? 'text-emerald-400' : 'text-red-400'} font-bold">${sB}${deltaB}</span>
+          </div>
+        `;
+      }
+    }
+
+    /* =====================================================================
+     *  Saat Döngüsü & Dizilim Otomatik Yerleştirme
+     * ===================================================================== */
+    function stopClockLoop() {
+      if (clockInterval) {
+        clearInterval(clockInterval);
+        clockInterval = null;
+      }
+    }
+
+    function startClockLoop() {
+      stopClockLoop();
+      if (gameSettings.tempo.base === null) return;
+
+      let lastTick = performance.now();
+      clockInterval = setInterval(() => {
+        const now = performance.now();
+        const dt = (now - lastTick) / 1000;
+        lastTick = now;
+
+        if (state.phase === 'gameover' || state.pendingPromotion) return;
+
+        if (state.phase === 'placement') {
+          if (state.setupLimit === null) return;
+          state.setupTimeLeft -= dt;
+          if (state.setupTimeLeft <= 0) {
+            state.setupTimeLeft = 0;
+            autoPlaceRandomPiece();
+          }
+          updateClockUI();
+        } else if (state.phase === 'playing') {
+          const active = state.turn;
+          state.clocks[active] -= dt;
+          if (state.clocks[active] <= 0) {
+            state.clocks[active] = 0;
+            handleTimeout(active);
+          }
+          updateClockUI();
+        }
+      }, 100);
+    }
+
+    function handleTimeout(loserColor) {
+      clearAiTimeout();
+      stopClockLoop();
+      state.phase = 'gameover';
+      const winnerColor = loserColor === 'w' ? 'b' : 'w';
+      const winner = winnerColor === 'w' ? 'Beyaz' : 'Siyah';
+      const loser = loserColor === 'w' ? 'Beyaz' : 'Siyah';
+      const eloHtml = applyMatchElo(winnerColor);
+      state.gameOverResult = {
+        icon: '⌛',
+        title: 'Süre Doldu!',
+        subtitle: ${loser}'ın süresi bitti — ${winner} kazandı.,
+        eloHtml
+      };
+      showGameOverModal();
+      render();
+    }
+
+    function autoPlaceRandomPiece() {
+      if (state.phase !== 'placement') return;
+      const color = state.turn;
+      const backRow = color === 'w' ? 7 : 0;
+      const pool = state.pools[color];
+      const emptyCols = [];
+      for (let c = 0; c < 8; c++) {
+        if (!state.board[backRow][c]) emptyCols.push(c);
+      }
+      if (pool.length === 0 || emptyCols.length === 0) return;
+
+      const randomPoolIdx = Math.floor(Math.random() * pool.length);
+      const randomCol = emptyCols[Math.floor(Math.random() * emptyCols.length)];
+      placePieceFromPool(randomPoolIdx, randomCol);
+    }
+
+    function placePieceFromPool(poolIdx, col) {
+      const color = state.turn;
+      const backRow = color === 'w' ? 7 : 0;
+      if (state.board[backRow][col] || !state.pools[color][poolIdx]) return;
+
+      pushSnapshot();
+      const pieceType = state.pools[color].splice(poolIdx, 1)[0];
+      state.board[backRow][col] = { type: pieceType, color };
+      state.placedCount += 1;
+      state.lastMove = { fromR: backRow, fromC: col, toR: backRow, toC: col };
+
+      if (state.placedCount >= 16) {
+        state.phase = 'playing';
+        state.turn = 'w';
+        state.selectedPoolIndex = null;
+        state.lastMove = null;
+        checkGameEnd();
+      } else {
+        state.turn = state.turn === 'w' ? 'b' : 'w';
+        state.selectedPoolIndex = state.pools[state.turn].length > 0 ? 0 : null;
+        state.setupTimeLeft = state.setupLimit;
+      }
+      render();
+      maybeTriggerAi();
+    }
+
+    /* =====================================================================
+     *  Oyun Başlatma & Geri Al (Undo)
+     * ===================================================================== */
+    function pushSnapshot() {
+      state.historyStack.push({
+        phase: state.phase,
+        turn: state.turn,
+        board: cloneBoard(state.board),
+        pools: { w: [...state.pools.w], b: [...state.pools.b] },
+        placedCount: state.placedCount,
+        lastMove: state.lastMove ? { ...state.lastMove } : null,
+        enPassantTarget: state.enPassantTarget ? { ...state.enPassantTarget } : null,
+        captured: {
+          w: state.captured.w.map(p => ({ ...p })),
+          b: state.captured.b.map(p => ({ ...p }))
+        },
+        moveHistory: [...state.moveHistory],
+        clocks: { w: state.clocks.w, b: state.clocks.b }
+      });
+    }
+
+    function applySnapshot(snap) {
+      state.phase = snap.phase;
+      state.turn = snap.turn;
+      state.board = snap.board;
+      state.pools = snap.pools;
+      state.placedCount = snap.placedCount;
+      state.lastMove = snap.lastMove;
+      state.enPassantTarget = snap.enPassantTarget;
+      state.captured = snap.captured;
+      state.moveHistory = snap.moveHistory;
+      state.clocks = snap.clocks;
+      state.selectedSquare = null;
+      state.validMoves = [];
+      state.gameOverResult = null;
+      state.selectedPoolIndex = state.phase === 'placement' && state.pools[state.turn].length > 0 ? 0 : null;
+      if (state.phase === 'placement' && state.setupLimit !== null) {
+        state.setupTimeLeft = state.setupLimit;
+      }
+    }
+
+    function undo() {
+      if (state.pendingPromotion || state.historyStack.length === 0) return;
+      clearAiTimeout();
+
+      if (gameSettings.mode === 'ai') {
+        let snap = state.historyStack.pop();
+        applySnapshot(snap);
+        if (isAiTurn() && state.historyStack.length > 0) {
+          snap = state.historyStack.pop();
+          applySnapshot(snap);
+        }
+      } else {
+        const snap = state.historyStack.pop();
+        applySnapshot(snap);
+      }
+
+      document.getElementById('gameOverModal').classList.add('hidden');
+      render();
+      if (state.phase !== 'gameover' && gameSettings.tempo.base !== null) {
+        startClockLoop();
+      }
+      if (isAiTurn() && state.historyStack.length === 0) {
+        maybeTriggerAi();
+      }
+    }
+
+    function initGame() {
+      clearAiTimeout();
+      stopClockLoop();
+
+      if (gameSettings.colorPreference === 'random') {
+        activePlayerColor = Math.random() < 0.5 ? 'w' : 'b';
+      } else {
+        activePlayerColor = gameSettings.colorPreference;
+      }
+
+      const board = Array.from({ length: 8 }, () => Array(8).fill(null));
+      for (let c = 0; c < 8; c++) {
+        board[1][c] = { type: 'P', color: 'b' };
+        board[6][c] = { type: 'P', color: 'w' };
+      }
+
+      const tempo = gameSettings.tempo;
+      const baseTime = tempo.base;
+      const setupLimit = baseTime === null ? null : tempo.setupLimit;
+
+      state = {
+        phase: 'placement',
+        turn: 'w',
+        board,
+        pools: { w: [...INITIAL_POOL], b: [...INITIAL_POOL] },
+        placedCount: 0,
+        selectedPoolIndex: 0,
+        selectedSquare: null,
+        validMoves: [],
+        lastMove: null,
+        enPassantTarget: null,
+        captured: { w: [], b: [] },
+        moveHistory: [],
+        historyStack: [],
+        pendingPromotion: null,
+        gameOverResult: null,
+        eloApplied: false,
+        clocks: { w: baseTime, b: baseTime },
+        setupLimit,
+        setupTimeLeft: setupLimit
+      };
+
+      const modeBadge = document.getElementById('modeBadge');
+      const diffNames = { easy: 'Kolay', medium: 'Orta', hard: 'Zor' };
+      if (gameSettings.mode === 'ai') {
+        modeBadge.textContent = 🤖 Yapay Zeka (${diffNames[gameSettings.aiDifficulty]});
+        modeBadge.className = 'px-3 py-1.5 rounded-full text-xs font-bold tracking-wide bg-sky-500/15 text-sky-300 border border-sky-500/30';
+      } else {
+        modeBadge.textContent = '👥 2 Kişilik';
+        modeBadge.className = 'px-3 py-1.5 rounded-full text-xs font-bold tracking-wide bg-indigo-500/15 text-indigo-300 border border-indigo-500/30';
+      }
+
+      const wName = gameSettings.mode === 'ai'
+        ? (activePlayerColor === 'w' ? 'Beyaz (Sen)' : 'Beyaz (AI)')
+        : 'Beyaz';
+      const bName = gameSettings.mode === 'ai'
+        ? (activePlayerColor === 'b' ? 'Siyah (Sen)' : 'Siyah (AI)')
+        : 'Siyah';
+
+      document.getElementById('whitePlayerName').textContent = wName;
+      document.getElementById('blackPlayerName').textContent = bName;
+      document.getElementById('whiteClockLabel').textContent = wName;
+      document.getElementById('blackClockLabel').textContent = bName;
+
+      document.getElementById('activeTempoLabel').textContent =
+        tempo.id === 'unlimited' ? 'Süresiz' : ${tempo.label} ${tempo.cat};
+      document.getElementById('setupTempoInfo').textContent =
+        setupLimit === null ? '• Dizilim: Süresiz' : • Dizilim: ${setupLimit} sn/hamle;
+      document.getElementById('colorAssignInfo').textContent =
+        gameSettings.colorPreference === 'random'
+          ? • Renk: Rastgele (${activePlayerColor === 'w' ? 'Beyaz' : 'Siyah'})
+          : • Renk: ${activePlayerColor === 'w' ? 'Beyaz' : 'Siyah'};
+
+      document.getElementById('promotionModal').classList.add('hidden');
+      document.getElementById('gameOverModal').classList.add('hidden');
+
+      updateEloUI();
+      render();
+      startClockLoop();
+      maybeTriggerAi();
+    }
+
+    function randomizeRemaining() {
+      if (state.phase !== 'placement') return;
+      clearAiTimeout();
+      pushSnapshot();
+
+      ['w', 'b'].forEach(color => {
+        const backRow = color === 'w' ? 7 : 0;
+        const pool = state.pools[color];
+        const emptyCols = [];
+        for (let c = 0; c < 8; c++) {
+          if (!state.board[backRow][c]) emptyCols.push(c);
+        }
+        for (let i = pool.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [pool[i], pool[j]] = [pool[j], pool[i]];
+        }
+        while (pool.length > 0 && emptyCols.length > 0) {
+          const type = pool.pop();
+          const col = emptyCols.shift();
+          state.board[backRow][col] = { type, color };
+          state.placedCount += 1;
+        }
+      });
+
+      state.phase = 'playing';
+      state.turn = 'w';
+      state.selectedPoolIndex = null;
+      state.lastMove = null;
+      checkGameEnd();
+      render();
+      maybeTriggerAi();
+    }
+
+    /* =====================================================================
+     *  Satranç Kuralları & Hamle Motoru
+     * ===================================================================== */
+    function isSquareAttacked(board, targetR, targetC, byColor) {
+      const pawnDir = byColor === 'w' ? 1 : -1;
+      const pr = targetR + pawnDir;
+      if (pr >= 0 && pr < 8) {
+        for (const dc of [-1, 1]) {
+          const pc = targetC + dc;
+          if (pc >= 0 && pc < 8) {
+            const p = board[pr][pc];
+            if (p && p.color === byColor && p.type === 'P') return true;
+          }
+        }
+      }
+      const knightMoves = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+      for (const [dr, dc] of knightMoves) {
+        const nr = targetR + dr, nc = targetC + dc;
+        if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
+          const p = board[nr][nc];
+          if (p && p.color === byColor && p.type === 'N') return true;
+        }
+      }
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          if (dr === 0 && dc === 0) continue;
+          const nr = targetR + dr, nc = targetC + dc;
+          if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
+            const p = board[nr][nc];
+            if (p && p.color === byColor && p.type === 'K') return true;
+          }
+        }
+      }
+      const straightDirs = [[-1,0],[1,0],[0,-1],[0,1]];
+      for (const [dr, dc] of straightDirs) {
+        let nr = targetR + dr, nc = targetC + dc;
+        while (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
+          const p = board[nr][nc];
+          if (p) {
+            if (p.color === byColor && (p.type === 'R' || p.type === 'Q')) return true;
+            break;
+          }
+          nr += dr; nc += dc;
+        }
+      }
+      const diagDirs = [[-1,-1],[-1,1],[1,-1],[1,1]];
+      for (const [dr, dc] of diagDirs) {
+        let nr = targetR + dr, nc = targetC + dc;
+        while (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
+          const p = board[nr][nc];
+          if (p) {
+            if (p.color === byColor && (p.type === 'B' || p.type === 'Q')) return true;
+            break;
+          }
+          nr += dr; nc += dc;
+        }
+      }
+      return false;
+    }
+
+    function isKingInCheck(board, color) {
+      const king = findKing(board, color);
+      if (!king) return false;
+      return isSquareAttacked(board, king.r, king.c, color === 'w' ? 'b' : 'w');
+    }
+
+    function getPseudoLegalMoves(board, r, c, enPassantTarget) {
+      const piece = board[r][c];
+      if (!piece) return [];
+      const moves = [];
+      const color = piece.color;
+      const enemy = color === 'w' ? 'b' : 'w';
+
+      const addSlide = dirs => {
+        for (const [dr, dc] of dirs) {
+          let nr = r + dr, nc = c + dc;
+          while (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
+            const target = board[nr][nc];
+            if (!target) moves.push({ r: nr, c: nc });
+            else {
+              if (target.color === enemy) moves.push({ r: nr, c: nc, capture: true });
+              break;
+            }
+            nr += dr; nc += dc;
+          }
+        }
+      };
+
+      if (piece.type === 'P') {
+        const dir = color === 'w' ? -1 : 1;
+        const startRow = color === 'w' ? 6 : 1;
+        const nr = r + dir;
+        if (nr >= 0 && nr < 8) {
+          if (!board[nr][c]) {
+            moves.push({ r: nr, c });
+            const nr2 = r + dir * 2;
+            if (r === startRow && nr2 >= 0 && nr2 < 8 && !board[nr2][c]) {
+              moves.push({ r: nr2, c, doublePawn: true });
+            }
+          }
+          for (const dc of [-1, 1]) {
+            const nc = c + dc;
+            if (nc >= 0 && nc < 8) {
+              const target = board[nr][nc];
+              if (target && target.color === enemy) moves.push({ r: nr, c: nc, capture: true });
+              else if (enPassantTarget && enPassantTarget.r === nr && enPassantTarget.c === nc) {
+                moves.push({ r: nr, c: nc, capture: true, enPassant: true });
+              }
+            }
+          }
+        }
+      } else if (piece.type === 'N') {
+        [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]].forEach(([dr, dc]) => {
+          const nr = r + dr, nc = c + dc;
+          if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
+            const target = board[nr][nc];
+            if (!target) moves.push({ r: nr, c: nc });
+            else if (target.color === enemy) moves.push({ r: nr, c: nc, capture: true });
+          }
+        });
+      } else if (piece.type === 'B') addSlide([[-1,-1],[-1,1],[1,-1],[1,1]]);
+      else if (piece.type === 'R') addSlide([[-1,0],[1,0],[0,-1],[0,1]]);
+      else if (piece.type === 'Q') addSlide([[-1,-1],[-1,1],[1,-1],[1,1],[-1,0],[1,0],[0,-1],[0,1]]);
+      else if (piece.type === 'K') {
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            if (dr === 0 && dc === 0) continue;
+            const nr = r + dr, nc = c + dc;
+            if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
+              const target = board[nr][nc];
+              if (!target) moves.push({ r: nr, c: nc });
+              else if (target.color === enemy) moves.push({ r: nr, c: nc, capture: true });
+            }
+          }
+        }
+      }
+      return moves;
+    }
+
+    function getLegalMoves(board, r, c, enPassantTarget) {
+      const piece = board[r][c];
+      if (!piece) return [];
+      return getPseudoLegalMoves(board, r, c, enPassantTarget).filter(m => {
+        const testBoard = cloneBoard(board);
+        testBoard[r][c] = null;
+        if (m.enPassant) testBoard[r][m.c] = null;
+        testBoard[m.r][m.c] = { ...piece };
+        return !isKingInCheck(testBoard, piece.color);
+      });
+    }
+
+    function getAllLegalMoves(board, color, enPassantTarget) {
+      const all = [];
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const p = board[r][c];
+          if (p && p.color === color) {
+            getLegalMoves(board, r, c, enPassantTarget).forEach(m => all.push({ fromR: r, fromC: c, move: m }));
+          }
+        }
+      }
+      return all;
+    }
+
+    function hasAnyLegalMove(board, color, enPassantTarget) {
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const p = board[r][c];
+          if (p && p.color === color && getLegalMoves(board, r, c, enPassantTarget).length > 0) return true;
+        }
+      }
+      return false;
+    }
+
+    /* =====================================================================
+     *  Çevrimdışı Yapay Zeka (AI) — Sıralı Dizilim + Oyun (Minimax)
+     * ===================================================================== */
+    function evaluateBoard(board) {
+      let score = 0;
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const p = board[r][c];
+          if (!p) continue;
+          const pr = p.color === 'w' ? r : 7 - r;
+          let pst = 0;
+          if (p.type === 'P') pst = PST_PAWN[pr][c];
+          else if (p.type === 'N') pst = PST_KNIGHT[pr][c];
+          else if (p.type === 'B') pst = PST_BISHOP[pr][c];
+          else if (p.type === 'R') pst = PST_ROOK[pr][c];
+          else if (p.type === 'Q') pst = PST_QUEEN[pr][c];
+          else if (p.type === 'K') pst = PST_KING[pr][c];
+          const val = AI_PIECE_VALUES[p.type] + pst;
+          score += p.color === 'w' ? val : -val;
+        }
+      }
+      return score;
+    }
+
+    function simulateMove(board, fromR, fromC, move) {
+      const next = cloneBoard(board);
+      const piece = next[fromR][fromC];
+      next[fromR][fromC] = null;
+      if (move.enPassant) next[fromR][move.c] = null;
+      const isPromo = piece.type === 'P' && (move.r === 0 || move.r === 7);
+      next[move.r][move.c] = { type: isPromo ? 'Q' : piece.type, color: piece.color };
+      return {
+        board: next,
+        enPassantTarget: move.doublePawn ? { r: (fromR + move.r) / 2, c: fromC } : null
+      };
+    }
+
+    function minimax(board, depth, alpha, beta, isMax, enPassantTarget) {
+      const color = isMax ? 'w' : 'b';
+      const moves = getAllLegalMoves(board, color, enPassantTarget);
+      if (moves.length === 0) {
+        if (isKingInCheck(board, color)) return isMax ? -99999 - depth : 99999 + depth;
+        return 0;
+      }
+      if (depth === 0) return evaluateBoard(board);
+
+      moves.sort((a, b) => (b.move.capture ? 1 : 0) - (a.move.capture ? 1 : 0));
+      if (isMax) {
+        let best = -Infinity;
+        for (const item of moves) {
+          const sim = simulateMove(board, item.fromR, item.fromC, item.move);
+          const ev = minimax(sim.board, depth - 1, alpha, beta, false, sim.enPassantTarget);
+          if (ev > best) best = ev;
+          if (ev > alpha) alpha = ev;
+          if (beta <= alpha) break;
+        }
+        return best;
+      } else {
+        let best = Infinity;
+        for (const item of moves) {
+          const sim = simulateMove(board, item.fromR, item.fromC, item.move);
+          const ev = minimax(sim.board, depth - 1, alpha, beta, true, sim.enPassantTarget);
+          if (ev < best) best = ev;
+          if (ev < beta) beta = ev;
+          if (beta <= alpha) break;
+        }
+        return best;
+      }
+    }
+
+    function chooseAiSetupMove() {
+      const color = getAiColor();
+      const enemy = color === 'w' ? 'b' : 'w';
+      const myRow = color === 'w' ? 7 : 0;
+      const enemyRow = enemy === 'w' ? 7 : 0;
+      const pool = state.pools[color];
+      const emptyCols = [];
+      for (let c = 0; c < 8; c++) {
+        if (!state.board[myRow][c]) emptyCols.push(c);
+      }
+      if (pool.length === 0 || emptyCols.length === 0) return null;
+
+      if (gameSettings.aiDifficulty === 'easy') {
+        return {
+          poolIdx: Math.floor(Math.random() * pool.length),
+          col: emptyCols[Math.floor(Math.random() * emptyCols.length)]
+        };
+      }
+
+      let bestScore = -Infinity;
+      let candidates = [];
+      for (let pIdx = 0; pIdx < pool.length; pIdx++) {
+        const pType = pool[pIdx];
+        for (const col of emptyCols) {
+          let score = Math.random() * 6;
+          const enemyOpp = state.board[enemyRow][col];
+          if (pType === 'K') {
+            if (col === 0 || col === 7 || col === 1 || col === 6) score += 22;
+            if (col === 3 || col === 4) score -= 18;
+            if (enemyOpp && (enemyOpp.type === 'Q' || enemyOpp.type === 'R')) score -= 30;
+          } else if (pType === 'Q') {
+            if (col === 3 || col === 4) score += 20;
+            else if (col === 2 || col === 5) score += 12;
+            if (enemyOpp && enemyOpp.type === 'K') score += 25;
+          } else if (pType === 'R') {
+            if (col === 0 || col === 7 || col === 3 || col === 4) score += 14;
+            if (enemyOpp && (enemyOpp.type === 'K' || enemyOpp.type === 'Q')) score += 18;
+          } else if (pType === 'B') {
+            if (col === 2 || col === 5 || col === 1 || col === 6) score += 15;
+          } else if (pType === 'N') {
+            if (col === 1 || col === 6 || col === 2 || col === 5) score += 16;
+            if (col === 0 || col === 7) score -= 10;
+          }
+          if (score > bestScore) {
+            bestScore = score;
+            candidates = [{ poolIdx: pIdx, col }];
+          } else if (Math.abs(score - bestScore) < 3) {
+            candidates.push({ poolIdx: pIdx, col });
+          }
+        }
+      }
+      return candidates[Math.floor(Math.random() * candidates.length)];
+    }
+
+    function chooseAiPlayMove() {
+      const color = getAiColor();
+      const moves = getAllLegalMoves(state.board, color, state.enPassantTarget);
+      if (moves.length === 0) return null;
+
+      if (gameSettings.aiDifficulty === 'easy') {
+        const captures = moves.filter(m => m.move.capture);
+        if (captures.length > 0 && Math.random() < 0.35) {
+          return captures[Math.floor(Math.random() * captures.length)];
+        }
+        return moves[Math.floor(Math.random() * moves.length)];
+      }
+
+      const isMax = color === 'w';
+      const depth = gameSettings.aiDifficulty === 'hard'
